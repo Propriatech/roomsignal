@@ -1,0 +1,21 @@
+.env*
+!.env.example
+node_modules
+.next
+out
+supabase/.temp
+.superpowers
+next-env.d.ts
+*.tsbuildinfo
+
+# Créé par next dev (règles pour agents), pas par ce projet
+/AGENTS.md
+supabase/.installation-parties
+
+# Réglages locaux des essais (clés d'un projet d'essai) : jamais dans Git
+.env.essais
+.roomsignal-local
+
+# Outils d'assistants et notes locales
+.claude/
+/CLAUDE.md

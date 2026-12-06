@@ -1,0 +1,12 @@
+# En-têtes servis par Cloudflare Pages (fichier ignoré par les autres hébergeurs : y régler les mêmes en-têtes).
+# Application privée : aucun moteur de recherche ne doit l'indexer, aucune page ne doit l'afficher dans un cadre.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  X-Robots-Tag: noindex, nofollow
+  Permissions-Policy: geolocation=(), microphone=()
+
+# Le fichier d'arrière-plan doit toujours être relu : une mise à jour du site arrive ainsi sur les téléphones.
+/sw.js
+  Cache-Control: no-cache

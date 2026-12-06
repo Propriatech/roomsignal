@@ -1,0 +1,168 @@
+{
+  "name": "RoomSignal, réveil de la base",
+  "nodes": [
+    {
+      "name": "Pourquoi ce workflow",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        192,
+        -96
+      ],
+      "parameters": {
+        "content": "### Pourquoi ce workflow\nSupabase gratuit met en pause une base sans activité depuis 7 jours (hôtel fermé hors saison). Chaque lundi, une requête par hôtel actif de la table « RoomSignal hôtels » vers sa fonction `personnes` (action `etat`, lecture seule, sans session) : une vraie requête dans sa base, réponse 200.\n\nUn hôtel en échec ne bloque pas les autres (sortie d'erreur par item) ; à la fin, s'il y en a, l'exécution échoue en les nommant et le workflow d'erreur commun prévient.\n\n**Ajouter un hôtel** : une ligne dans la table (nom, url_base, cle_publique = clé anon publique, actif). Rien à changer ici.",
+        "color": 7,
+        "width": 520,
+        "height": 300
+      }
+    },
+    {
+      "name": "Chaque lundi à 5 h 17",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 5,
+              "triggerAtMinute": 17
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Lire les hôtels actifs",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "RoomSignal hôtels"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "actif",
+              "condition": "isTrue"
+            }
+          ]
+        },
+        "returnAll": true
+      }
+    },
+    {
+      "name": "Réveiller la base de l’hôtel",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        520,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url_base }}/functions/v1/personnes",
+        "authentication": "none",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{ $json.cle_publique }}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.cle_publique }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "{\"action\":\"etat\"}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "notes": "Une requête par hôtel (une ligne de la table = un item). La fonction « personnes », action etat, fait une vraie requête count dans la base et répond 200. La clé publique (anon) n'est pas un secret : elle est dans le JavaScript du site de chaque hôtel et ne donne accès à rien sans connexion.",
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "name": "Faire échouer l’exécution",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        780,
+        120
+      ],
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ 'RoomSignal : pas de réponse 200 de : ' + $input.all().map(i => i.json.nom).join(', ') + '. Leur base risque la mise en pause : voir l’exécution.' }}"
+      },
+      "notes": "Une seule fois pour tous les hôtels en échec (Execute Once). L'exécution échoue, donc le workflow d'erreur commun prévient.",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Chaque lundi à 5 h 17": {
+      "main": [
+        [
+          {
+            "node": "Lire les hôtels actifs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les hôtels actifs": {
+      "main": [
+        [
+          {
+            "node": "Réveiller la base de l’hôtel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Réveiller la base de l’hôtel": {
+      "main": [
+        null,
+        [
+          {
+            "node": "Faire échouer l’exécution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Zurich"
+  },
+  "pinData": {}
+}
